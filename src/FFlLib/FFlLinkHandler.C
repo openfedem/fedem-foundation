@@ -936,7 +936,7 @@ size_t FFlLinkHandler::getRefNodes(NodesVec& refNodes, NodesVec& mstNodes) const
 #endif
 
   // Determine the number of elements connected to each node
-  std::vector<short int> elmConnections(Nmax,0);
+  std::vector<short int> elmConnections(Nmax+1,0);
   for (FFlElementBase* elm : myElements)
     for (NodeCIter nit = elm->nodesBegin(); nit != elm->nodesEnd(); ++nit)
       ++elmConnections[(*nit)->getID()];
@@ -1301,7 +1301,7 @@ void FFlLinkHandler::getAllInternalCoordSys(std::vector<FaMat34>& mxes) const
   for (const AttributeMap::value_type& attr : mapit->second)
     if (FFlPCOORDSYS* lcs = dynamic_cast<FFlPCOORDSYS*>(attr.second); lcs)
     {
-      mxes.push_back(FaMat34());
+      mxes.emplace_back();
       mxes.back().makeCS_Z_XZ(lcs->Origo.getValue(),
 			      lcs->Zaxis.getValue(),
 			      lcs->XZpnt.getValue());
@@ -1536,10 +1536,10 @@ FFlNode* FFlLinkHandler::findClosestNode(const FaVec3& point) const
   double closestdist = DBL_MAX;
 
   for (FFlNode* node : myNodes)
-    if (double d2 = (point - node->getPos()).sqrLength(); d2 <= closestdist)
+    if (double d = (point - node->getPos()).sqrLength(); d <= closestdist)
     {
       closest     = node;
-      closestdist = d2;
+      closestdist = d;
     }
 
   return closest;
@@ -1565,10 +1565,10 @@ FFlElementBase* FFlLinkHandler::findClosestElement(const FaVec3& point,
 
   for (FFlElementBase* e : myElements)
     if (typeOk[e->getCathegory()])
-      if (double d2 = (point - e->getNodeCenter()).sqrLength(); d2 <= closestdist)
+      if (double d = (point - e->getNodeCenter()).sqrLength(); d <= closestdist)
       {
         closest     = e;
-        closestdist = d2;
+        closestdist = d;
       }
 
   return closest;
@@ -2153,12 +2153,10 @@ void FFlLinkHandler::addVertex(FFlVertex* aVertex)
 
 void FFlLinkHandler::countElements() const
 {
-  ElmTypeCount::iterator eit;
+  using IterPair = std::pair<ElmTypeCount::iterator,int>;
   for (FFlElementBase* elm : myElements)
-    if ((eit = myNumElements.find(elm->getTypeName())) == myNumElements.end())
-     myNumElements[elm->getTypeName()] = 1;
-    else
-      eit->second++;
+    if (IterPair p = myNumElements.emplace(elm->getTypeName(),1); !p.second)
+      ++p.first->second;
 }
 
 
@@ -2334,14 +2332,13 @@ int FFlLinkHandler::createConnector(const FFaCompoundGeometry& compound,
   ListUI <<"  -> Creating FE node "<< refNode->getID() <<"\n";
   nodes.insert(nodes.begin(),refNode);
 
-  const char* spider[2] = { "RGD", "WAVGM" };
-  FFlElementBase* newEl = ElementFactory::instance()->create(spider[spiderType-2],
-                                                             this->getNewElmID());
-  newEl->setNodes(nodes);
-  this->addElement(newEl,true);
-  cItems.addElement(newEl->getID());
-  ListUI <<"  -> Creating "<< (spiderType == 2 ? "RGD":"WAVGM")
-         <<" element "<< newEl->getID()
+  const char* elmType = spiderType == 3 ? "WAVGM" : "RGD";
+  FFlElementBase* elm = ElementFactory::instance()->create(elmType,
+                                                           this->getNewElmID());
+  elm->setNodes(nodes);
+  this->addElement(elm,true);
+  cItems.addElement(elm->getID());
+  ListUI <<"  -> Creating "<< elmType <<" element "<< elm->getID()
          <<" with reference node "<< refNode->getID() <<"\n";
 
   if (spiderType == 3)
@@ -2358,11 +2355,9 @@ int FFlLinkHandler::createConnector(const FFaCompoundGeometry& compound,
 int FFlLinkHandler::deleteConnector(const FFlConnectorItems& cItems)
 {
   int nDeleted = 0;
-  ElementsIter eit;
-  NodesIter nit;
 
   for (int elm : cItems.getElements())
-    if ((eit = this->getElementIter(elm)) != myElements.end())
+    if (ElementsIter eit = this->getElementIter(elm); eit != myElements.end())
     {
       ListUI <<"  -> Deleting "<< (*eit)->getTypeName()
              <<" element "<< elm <<"\n";
@@ -2374,7 +2369,7 @@ int FFlLinkHandler::deleteConnector(const FFlConnectorItems& cItems)
     }
 
   for (int node : cItems.getNodes())
-    if ((nit = this->getNodeIter(node)) != myNodes.end())
+    if (NodesIter nit = this->getNodeIter(node); nit != myNodes.end())
     {
       ListUI <<"  -> Deleting FE node "<< node <<"\n";
       delete *nit;
@@ -2401,12 +2396,11 @@ int FFlLinkHandler::splitElement(FFlElementBase* elm)
   if (elm->getTypeName() == "QUAD8")
   {
     // Need a new node at the center of the 8-noded element
-    FFlNode* newNode = NULL;
     FaVec3 X;
     for (int i = 1; i <= 8; i++)
-      if ((newNode = this->getNode(elm->getNodeID(i))))
-        X += ((i % 2) ? -0.25 : 0.5)*newNode->getPos();
-    if (!this->addNode(newNode = new FFlNode(nod_id,X)))
+      if (FFlNode* node = this->getNode(elm->getNodeID(i)); node)
+        X += ((i % 2) ? -0.25 : 0.5)*node->getPos();
+    if (!this->addNode(new FFlNode(nod_id,X)))
       return -5;
   }
 
