@@ -178,11 +178,16 @@ void FFaCheckSum::add(double e, int precision)
 {
   if (precision > 0 && e != 0.0)
   {
+    // When checking if the absolute value is less that one, we compare with
+    // a value slightly smaller than 1 to account for values like 0.99999999999
+    // which should be considered equal to one (issue #64).
+    const double one = 1.0 - pow(10.0,-precision);
+
     // Round the value <e> to <precision> significant digits
     int expon = 1-precision;
     double ae = e > 0.0 ? e : -e;
     for (; ae >= 10.0; expon++) ae /= 10.0;
-    for (; ae <   1.0; expon--) ae *= 10.0;
+    for (; ae <   one; expon--) ae *= 10.0;
     long long int le = round(e/pow(10.0,expon));
 #if FFA_DEBUG > 3
     std::cout <<" = "<< le <<"E"<< expon;
