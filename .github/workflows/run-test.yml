@@ -28,15 +28,13 @@ jobs:
           git config --global advice.detachedHead false
           git config --global init.defaultBranch main
 
-      - name: Check out source repository
+      - name: Check out source code repository
         uses: actions/checkout@v6
         with:
           submodules: recursive
 
       - name: Configure main build
-        run: >
-          GTEST_ROOT=/usr/local
-          cmake -B ./build -DCMAKE_BUILD_TYPE=Release -DUSE_VERTEXOBJ=ON
+        run: cmake -B ./build -DCMAKE_BUILD_TYPE=Release -DUSE_VERTEXOBJ=ON
 
-      - name: Build binaries and execute tests
+      - name: Build and execute tests
         run: cmake --build ./build --target check
