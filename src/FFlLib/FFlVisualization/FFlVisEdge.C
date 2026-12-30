@@ -24,36 +24,12 @@ FFlVisEdge::FFlVisEdge(FFlVertex* n1, FFlVertex* n2)
 }
 
 
-FFlVisEdge::FFlVisEdge(const FFlVisEdge& edg)
-{
-  for (int i = 0; i < 2; i++)
-    if ((myVertex[i] = edg.getVertex(i)))
-      myVertex[i]->ref();
-
-  myRefCount = edg.myRefCount;
-  myRenderData = NULL;
-}
-
-
-FFlVisEdge& FFlVisEdge::operator=(const FFlVisEdge& edg)
-{
-  if (this != &edg)
-  {
-    this->releaseVertices();
-
-    for (int i = 0; i < 2; i++)
-      if ((myVertex[i] = edg.getVertex(i)))
-        myVertex[i]->ref();
-  }
-
-  return *this;
-}
-
-
 bool FFlVisEdge::setVertices(FFlVertex* n1, FFlVertex* n2, bool constructing)
 {
   if (!constructing)
-    this->releaseVertices();
+    for (int idx = 0; idx < 2; idx++)
+      if (myVertex[idx])
+        myVertex[idx]->unRef();
 
   // Check if the edge direction is swapped
   int i1 = n1 && n2 && n1->getRunningID() > n2->getRunningID() ? 1 : 0;
@@ -66,6 +42,16 @@ bool FFlVisEdge::setVertices(FFlVertex* n1, FFlVertex* n2, bool constructing)
       myVertex[i]->ref();
 
   return i1 == 0; // if swapped then negative direction
+}
+
+
+FFlVisEdge::~FFlVisEdge()
+{
+  for (int idx = 0; idx < 2; idx++)
+    if (myVertex[idx])
+      myVertex[idx]->unRef();
+
+  delete myRenderData;
 }
 
 
@@ -83,11 +69,10 @@ void FFlVisEdge::getEdgeVertices(std::vector<int>& vertexRefs) const
 
 /*!
   Get running vertex indices for edge by storing
-  them at the location pointed to by vertexIdxArrayPtr.
+  them at the location pointed to by \a vertexIdxArrayPtr,
+  which is assumed to point to pre-allocated storage of sufficient size.
 
-  It is assumed to point to pre allocated storage of sufficient size.
-
-  On return the vertexIdxArrayPtr
+  On return, \a vertexIdxArrayPtr
   points to the first array location after the edge.
 */
 
@@ -97,7 +82,6 @@ void FFlVisEdge::getEdgeVertices(int*& vertexIdxArrayPtr) const
     if (myVertex[idx])
       *(vertexIdxArrayPtr++) = myVertex[idx]->getRunningID();
 }
-
 
 int FFlVisEdge::getVertexIdx(int idx) const
 {
@@ -115,16 +99,6 @@ int FFlVisEdge::getFirstVxIdx() const
 int FFlVisEdge::getSecondVxIdx() const
 {
   return myVertex[1] ? myVertex[1]->getRunningID() : -2;
-}
-
-
-void FFlVisEdge::releaseVertices()
-{
-  for (int idx = 0; idx < 2; idx++)
-    if (myVertex[idx])
-      myVertex[idx]->unRef();
-
-  myVertex[0] = myVertex[1] = NULL;
 }
 
 
@@ -165,7 +139,6 @@ int FFlVisEdge::ref()
 
   return myRefCount;
 }
-
 
 int FFlVisEdge::unRef()
 {

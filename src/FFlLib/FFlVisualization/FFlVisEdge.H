@@ -22,7 +22,6 @@ using FFlFaceRef = std::pair<FFlVisFace*,FaVec3>;
 
 /*!
   Used to store status concerning geometry reduction from FFlGroupPartCreator.
-  \sa FFlGroupPartCreator
 */
 
 struct FFlVisEdgeRenderData
@@ -44,15 +43,17 @@ struct FFlVisEdgeRenderData
 class FFlVisEdge
 {
 public:
+  //! \brief The default constructor initializes the vertex references.
   FFlVisEdge(FFlVertex* n1 = NULL, FFlVertex* n2 = NULL);
-  ~FFlVisEdge() { this->releaseVertices(); this->deleteRenderData(); }
+  //! \bref The destructor removes the vertex references and rendering data.
+  ~FFlVisEdge();
 
-  // Copy and assignment :
+  //! \brief Deleted copy constructor.
+  FFlVisEdge(const FFlVisEdge&) = delete;
+  //! \brief Deleted assignedment operator.
+  FFlVisEdge& operator=(const FFlVisEdge&) = delete;
 
-  FFlVisEdge(const FFlVisEdge& edg);
-  FFlVisEdge& operator=(const FFlVisEdge& edg);
-
-  // Vertex access :
+  // Vertex access
 
   bool setVertices(FFlVertex* n1, FFlVertex* n2, bool constructing = false);
   FFlVertex* getFirstVertex() const { return myVertex[0]; }
@@ -71,17 +72,13 @@ public:
 
   FaVec3 getVector() const;
 
-  // Do unreffing of vertexes
-
-  void releaseVertices();
-
   // Reference counting from faces
 
   int ref();
   int unRef();
   int getRefs() const { return myRefCount; }
 
-  // Render data used by groupPartGenerator to store status etc.
+  // Render data used by FFlGroupPartGenerator to store status, etc.
 
   FFlVisEdgeRenderData* getRenderData();
   void deleteRenderData();
