@@ -1108,7 +1108,15 @@ int FFlLinkHandler::getNewElmID() const
 {
   if (myElements.empty()) return 1;
   if (!areElementsSorted) this->sortElements();
-  return (*(myElements.rbegin()))->getID() + 1;
+  int nextID = (*(myElements.rbegin()))->getID() + 1;
+#ifdef FT_USE_CONNECTORS
+  if (!freeElmIDs.empty() && *freeElmIDs.begin() < nextID)
+  {
+    nextID = *freeElmIDs.begin();
+    freeElmIDs.erase(freeElmIDs.begin());
+  }
+#endif
+  return nextID;
 }
 
 
@@ -1116,7 +1124,15 @@ int FFlLinkHandler::getNewNodeID() const
 {
   if (myNodes.empty()) return 1;
   if (!areNodesSorted) this->sortNodes();
-  return (*(myNodes.rbegin()))->getID() + 1;
+  int nextID = (*(myNodes.rbegin()))->getID() + 1;
+#ifdef FT_USE_CONNECTORS
+  if (!freeNodeIDs.empty() && *freeNodeIDs.begin() < nextID)
+  {
+    nextID = *freeNodeIDs.begin();
+    freeNodeIDs.erase(freeNodeIDs.begin());
+  }
+#endif
+  return nextID;
 }
 
 
@@ -2363,6 +2379,7 @@ int FFlLinkHandler::deleteConnector(const FFlConnectorItems& cItems)
              <<" element "<< elm <<"\n";
       if ((*eit)->getTypeName() == "BUSH")
         myBushElements.erase(*eit);
+      freeElmIDs.insert((*eit)->getID());
       delete *eit;
       myElements.erase(eit);
       nDeleted++;
@@ -2372,6 +2389,7 @@ int FFlLinkHandler::deleteConnector(const FFlConnectorItems& cItems)
     if (NodesIter nit = this->getNodeIter(node); nit != myNodes.end())
     {
       ListUI <<"  -> Deleting FE node "<< node <<"\n";
+      freeNodeIDs.insert((*nit)->getID());
       delete *nit;
       myNodes.erase(nit);
       nDeleted++;
@@ -2381,6 +2399,53 @@ int FFlLinkHandler::deleteConnector(const FFlConnectorItems& cItems)
   this->sortNodes();
 
   return nDeleted;
+}
+
+
+int FFlLinkHandler::toggleConnector(FFlConnectorItems& cItems)
+{
+  if (cItems.getElements().empty())
+    return false; // Empty connector, nothing to do
+
+  FFlElementBase* elm = this->getElement(cItems.getElements().front());
+  if (!elm)
+  {
+    std::cerr <<" *** FFlLinkHandler::toggleConnector(): No element "
+              << cItems.getElements().front() << std::endl;
+    return false;
+  }
+
+  NodesVec nodes;
+  if (!elm->getNodes(nodes))
+    return false;
+
+  FFlNode* refNode = nodes.front();
+  FaVec3 refNodPos = refNode->getPos();
+  const char* type = refNode->isRefNode() ? "RGD" : "WAVGM";
+
+  this->deleteConnector(cItems);
+  cItems.clear();
+
+  refNode = nodes.front() = new FFlNode(this->getNewNodeID(),refNodPos);
+  this->addNode(refNode,true);
+  cItems.addNode(refNode->getID());
+  ListUI <<"  -> Creating FE node "<< refNode->getID() <<"\n";
+
+  elm = ElementFactory::instance()->create(type,this->getNewElmID());
+  elm->setNodes(nodes);
+  this->addElement(elm,true);
+  cItems.addElement(elm->getID());
+  ListUI <<"  -> Creating "<< type <<" element "<< elm->getID()
+         <<" with reference node "<< refNode->getID() <<"\n";
+
+  if (type[0] == 'W')
+    // Create an attachable node co-located with the reference node
+    refNode = this->createAttachableNode(refNode,refNode->getPos(),&cItems);
+
+  // Ensure the attachable node has external status
+  refNode->setExternal();
+
+  return type[0] == 'W' ? 3 : 2;
 }
 #endif
 

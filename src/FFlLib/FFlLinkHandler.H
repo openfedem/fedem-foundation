@@ -364,6 +364,8 @@ public:
                       FFlConnectorItems& cItems);
   //! \brief Deletes the elements and nodes in the connector.
   int deleteConnector(const FFlConnectorItems& cItems);
+  //! \brief Toggles the connector type between flexible and rigid.
+  int toggleConnector(FFlConnectorItems& cItems);
 #endif
 
 protected:
@@ -416,6 +418,11 @@ protected:
 #endif
   GroupMap              myGroupMap;
   AttributeTypeMap      myAttributes;
+
+#ifdef FT_USE_CONNECTORS
+  mutable std::set<int> freeNodeIDs;
+  mutable std::set<int> freeElmIDs;
+#endif
 
   std::map<unsigned int,FFlAttributeBase*> uniqueAtts;
   mutable std::map<FFlNode*,ElementsSet>   myNodeMapping;

@@ -5,6 +5,11 @@
 // This file is part of FEDEM - https://openfedem.org
 ////////////////////////////////////////////////////////////////////////////////
 
+/*!
+  \file FFlFENodeRefs.C
+  \brief Base class holding the FE node references for an element.
+*/
+
 #include <algorithm>
 
 #include "FFlLib/FFlFENodeRefs.H"
@@ -95,6 +100,20 @@ FFlNode* FFlFENodeRefs::getNode(const int topPos) const
   }
 
   return myNodes[topPos-1].getReference();
+}
+
+
+size_t FFlFENodeRefs::getNodes(std::vector<FFlNode*>& nodeRefs) const
+{
+  nodeRefs.clear();
+  if (myNodes.empty())
+    return 0;
+
+  nodeRefs.reserve(myNodes.size());
+  for (const NodeRef& node : myNodes)
+    nodeRefs.push_back(node.getReference());
+
+  return nodeRefs.size();
 }
 
 
@@ -197,11 +216,6 @@ bool FFlFENodeRefs::setNodes(const std::vector<FFlNode*>& nodeRefs,
 }
 
 
-/*!
-  Resolves references to nodes.
-  Uses the \a possibleReferences range for resolving.
-*/
-
 bool FFlFENodeRefs::resolveNodeRefs(const std::vector<FFlNode*>& possibleReferences,
 				    bool suppressErrmsg)
 {
@@ -248,7 +262,8 @@ bool FFlFENodeRefs::resolveNodeRefs(const std::vector<FFlNode*>& possibleReferen
 
 
 /*!
-  Returns the local face number defined by one or two global node numbers.
+  This method returns the local face number defined by one or two global node
+  numbers. If any of the two nodes does not exist, 0 is returned.
   Used by the Nastran Bulk Data File parser.
 */
 
@@ -266,19 +281,11 @@ short int FFlFENodeRefs::getFaceNum(int node1, int node2) const
 }
 
 
-/*!
-  Returns the number of FE nodes on the given local face.
-*/
-
 int FFlFENodeRefs::getFaceSize(short int face) const
 {
   return this->getFEElementTopSpec()->getFaceVertexCount(face-1,false);
 }
 
-
-/*!
-  Returns the FE nodes on the given local face.
-*/
 
 bool FFlFENodeRefs::getFaceNodes(std::vector<FFlNode*>& nodes, short int face,
 				 bool switchNormal) const
